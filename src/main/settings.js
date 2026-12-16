@@ -10,6 +10,7 @@ const { PROFILES } = require('../core/tone');
 const SN = require('./settings-notes');
 const BIAS = require('../slang/bias');
 const RA = require('../readaloud/settings');
+const ST = require('../core/structured');
 
 const DEFAULTS = {
   hotkey: { vks: [0x11, 0x20], label: 'Ctrl+Space' },   // HOLD to talk: either Ctrl + Space; the helper releases Ctrl around corrections (see PfHelper.cs)
@@ -48,6 +49,9 @@ const DEFAULTS = {
   updates: { auto: true, installAuto: true, seen: '' },
   // read the selected text aloud with a local voice (src/readaloud): off until switched on
   readAloud: RA.DEFAULTS,
+  // structured writing (src/core/structured.js): a spoken phrase or a mail app turns the dictation into an email / list / notes /
+  // chat message / social post, 3 versions to pick from. Local Qwen3 1.7B, or Claude with the key in secrets.json
+  structured: ST.DEFAULTS,
 };
 
 const flt = (v, lo, hi, d) => (Number.isFinite(+v) && v !== '' && v !== null ? Math.min(hi, Math.max(lo, +v)) : d);
@@ -126,6 +130,7 @@ function normalize(s) {
     sync: { enabled: s?.sync?.enabled === true },
     updates: { auto: s?.updates?.auto !== false, installAuto: s?.updates?.installAuto !== false, seen: /^\d+\.\d+\.\d+$/.test(String(s?.updates?.seen)) ? String(s.updates.seen) : '' },
     readAloud: RA.normReadAloud(s?.readAloud, { hold: vks.length ? vks : d.hotkey.vks, note: note.noteHotkey.vks, toggle: toggle.vks[0] }),
+    structured: ST.normStructured(s?.structured),
   };
 }
 

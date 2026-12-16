@@ -36,7 +36,7 @@ class LiveTyper extends EventEmitter {
 
   reset() {
     this.active = false; this.releasedAt = null; this.halted = null; this.cancelled = false;
-    this.hwnd = null; this.cur = null; this.finals = []; this.finalizedChars = 0;
+    this.hwnd = null; this.fg = null; this.cur = null; this.finals = []; this.finalizedChars = 0;
     this.pending = []; this._finalIds = new Set(); this._inserted = false; this._body = ''; this.profile = 'default'; this.entries = []; this.ops = []; this.commandsRun = []; this.armedNote = 0;
     this.stats = { keystrokeOps: 0, corrections: 0, maxBackspace: 0, maxFinalBackspace: 0, deferred: 0, lateFinals: 0, typedAfterFlush: 0, finals: 0, duplicateFinals: 0, insertions: 0 };
   }
@@ -47,7 +47,7 @@ class LiveTyper extends EventEmitter {
     const d = isDenied(fg, { deny: this.deny, ownPid: this.ownPid });
     this.active = true;
     if (d.denied) { this.halted = d.reason; this.emit('halted', { reason: d.reason }); return false; }
-    this.hwnd = fg.hwnd;
+    this.hwnd = fg.hwnd; this.fg = fg;
     if (this.resolveProfile) this.profile = this.resolveProfile(fg) || 'default';
     const c = this.carry;     // the previous dictation's last segments, so "delete that" works in a new hold
     if (c && this.commands && c.hwnd === fg.hwnd && this.now() - c.at <= this.carryMs) { this.entries = c.entries; this.ops = c.ops; }
@@ -298,10 +298,24 @@ class LiveTyper extends EventEmitter {
     return this._done('undo');
   }
 
-  /** the ASR is done for this session; optional trailing space, then report */
-  end() {
+  /** the waiting text as it would be inserted (deferred mode), or '' */
+  pendingText() { return this.deferred ? this._compose() : ''; }
+  /** change the first waiting sentence (used to drop a spoken "plain" before it is inserted) */
+  editFirstPending(fn) {
+    const p = this.pending.find((x) => x.text);
+    if (!p) return false;
+    const next = String(fn(p.text) || '');
+    const i = this.finals.lastIndexOf(p.text);
+    if (next) { if (i >= 0) this.finals[i] = next; p.text = next; } else { if (i >= 0) this.finals.splice(i, 1); this.pending.splice(this.pending.indexOf(p), 1); }
+    return true;
+  }
+
+  /** the ASR is done for this session; optional trailing space, then report.
+      hold (deferred mode only): insert nothing; the caller (structured writing) inserts later, into the same window */
+  end({ hold = false } = {}) {
     let insertedText = null;
-    if (this.deferred) insertedText = this._insertPending();
+    hold = !!(hold && this.deferred);
+    if (this.deferred && !hold) insertedText = this._insertPending();
     if (!this.deferred && this.trailingSpace && this.profile !== 'code' && this.finalizedChars > 0 && !this._lastBreak() && this._guard()) {
       this.typer.type(' ', { hwnd: this.hwnd });
       this.finalizedChars += 1;
@@ -309,10 +323,10 @@ class LiveTyper extends EventEmitter {
       if (e && e.kind === 'text') e.typed += ' ';
     }
     // opt-in (Settings > Typing, off by default): one Enter after the dictation, only when text was typed and the window is still the one we typed into
-    if (this.enterAfterFinal && this.typer.enter && this.finals.some(Boolean) && !this.halted && this._guard()) this.typer.enter({ hwnd: this.hwnd });
+    if (!hold && this.enterAfterFinal && this.typer.enter && this.finals.some(Boolean) && !this.halted && this._guard()) this.typer.enter({ hwnd: this.hwnd });
     this.active = false;
     const r = { text: this.finals.filter(Boolean).join(' '), halted: this.halted, stats: { ...this.stats } };
-    if (this.deferred) { r.text = this._inserted ? this._body : this._compose(); r.inserted = insertedText != null; r.insertInfo = insertedText != null ? { hwnd: this.hwnd, endsBreak: /\s$/.test(insertedText) } : null; if (insertedText == null && r.text && this.halted === 'focus changed' && !this.cancelled) r.unsent = r.text; }
+    if (this.deferred) { r.text = this._inserted ? this._body : this._compose(); r.inserted = insertedText != null; r.insertInfo = insertedText != null ? { hwnd: this.hwnd, endsBreak: /\s$/.test(insertedText) } : null; if (!hold && insertedText == null && r.text && this.halted === 'focus changed' && !this.cancelled) r.unsent = r.text; if (hold) r.held = true; }
     if (this.commands) {
       r.profile = this.profile; r.commands = this.commandsRun.slice();
       r.carry = { hwnd: this.hwnd, entries: this.entries, ops: this.ops };

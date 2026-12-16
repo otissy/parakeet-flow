@@ -1,6 +1,6 @@
 'use strict';
 /* Official, hash-pinned download of the local LLM weights. Nothing is bundled.
-   - model: Qwen/Qwen3-0.6B-GGUF (huggingface.co/Qwen, the model authors' own GGUF repo; Apache-2.0), Q8_0 file.
+   - model: Qwen/Qwen3-0.6B-GGUF (clean-up / translate) and Qwen/Qwen3-1.7B-GGUF (structured writing, MODEL_WRITER) (huggingface.co/Qwen, the model authors' own GGUF repo; Apache-2.0), Q8_0 file.
      The SHA-256 and size are that file's Hugging Face LFS oid. It goes into <userData>/models next to the speech model.
    - runtime: node-llama-cpp 3.22.1 + @node-llama-cpp/win-x64 (prebuilt CPU binary), installed by npm into llm-runtime/
      (integrity pinned by llm-runtime/package-lock.json); nothing is compiled.
@@ -15,6 +15,13 @@ const MODEL = {
   rel: 'Qwen3-0.6B-Q8_0.gguf', repo: 'Qwen/Qwen3-0.6B-GGUF',
   url: 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf',
   bytes: 639446688, sha256: '9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031',
+};
+// structured writing (src/core/structured.js): the bigger sibling from the same official repo family, Q8_0 (the only quant Qwen publishes there).
+// Size and SHA-256 are the Hugging Face LFS values of Qwen/Qwen3-1.7B-GGUF, read 2026-12-09.
+const MODEL_WRITER = {
+  rel: 'Qwen3-1.7B-Q8_0.gguf', repo: 'Qwen/Qwen3-1.7B-GGUF',
+  url: 'https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf',
+  bytes: 1834426016, sha256: '061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a',
 };
 const RUNTIME_ENTRY = path.join(__dirname, '..', '..', 'llm-runtime', 'node_modules', 'node-llama-cpp', 'dist', 'index.js');
 
@@ -77,4 +84,4 @@ async function ensureModel(modelsDir, { spec = MODEL, onProgress, rate = 0 } = {
   return dest;
 }
 
-module.exports = { MODEL, RUNTIME_ENTRY, modelPath, runtimeInstalled, verify, ensureModel, download, sha256File };
+module.exports = { MODEL, MODEL_WRITER, RUNTIME_ENTRY, modelPath, runtimeInstalled, verify, ensureModel, download, sha256File };

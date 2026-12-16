@@ -1,0 +1,49 @@
+/* The version picker: the Flow bar's own tokens (src/renderer/pill.css), one floating panel above the bar.
+   It never takes focus (the window is not focusable), so everything here is clicked. */
+:root {
+  --bg: #0f0f12; --raised: #17171c; --hover: #1e1e25; --line: rgba(255,255,255,.09);
+  --ink: #f1f1f4; --muted: #9a9aa5; --accent: #8c7dff; --accent-ink: #0f0f12; --bad: #ff7a85;
+  --ease: cubic-bezier(.2,.8,.2,1);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; user-select: none;
+  font: 13px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+#stage { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 12px 6px; }
+
+#panel { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 32px rgba(0,0,0,.5);
+  opacity: 0; transform: translateY(8px); transition: opacity 160ms var(--ease), transform 160ms var(--ease); }
+#panel.show { opacity: 1; transform: none; }
+
+header { display: flex; align-items: baseline; gap: 12px; }
+h1 { font-size: 15px; font-weight: 600; letter-spacing: -.005em; }
+#status { flex: 1; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#status.bad { color: var(--bad); }
+.actions { display: flex; gap: 6px; }
+
+button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+button:disabled { cursor: default; opacity: .45; }
+.quiet { background: transparent; color: var(--muted); padding: 4px 10px; border-radius: 999px; }
+.quiet:hover:not(:disabled) { background: var(--raised); color: var(--ink); }
+
+#versions { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ver { min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 10px; background: var(--raised); border-radius: 10px;
+  transition: background 120ms var(--ease); }
+.ver.ready:hover { background: var(--hover); }
+.ver h2 { font-size: 13px; font-weight: 600; }
+.subject { display: flex; align-items: baseline; gap: 6px; color: var(--muted); min-width: 0; }
+.subject span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.subject button { background: transparent; color: var(--accent); padding: 0; flex: none; }
+.subject button:hover { text-decoration: underline; }
+.body { flex: 1; min-height: 0; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); padding-right: 4px; }
+.ver.ready .body { cursor: pointer; }
+.body::-webkit-scrollbar { width: 6px; } .body::-webkit-scrollbar-thumb { background: rgba(255,255,255,.14); border-radius: 3px; }
+.wait { color: var(--muted); }
+.err { color: var(--bad); }
+.use { align-self: stretch; padding: 7px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 600;
+  transition: transform 80ms var(--ease), background 120ms var(--ease); }
+.use:hover:not(:disabled) { background: #a094ff; }
+.use:active:not(:disabled) { transform: scale(.98); }
+.use:disabled { background: var(--hover); color: var(--muted); opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) { #panel, .ver, .use { transition: none; } #panel { transform: none; } }

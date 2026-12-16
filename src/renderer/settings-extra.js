@@ -13,6 +13,7 @@ async function loadExtra() {
   X.sync = await window.pf.invoke('sync:status').catch(() => null);
   X.update = await window.pf.invoke('update:status').catch(() => null);
   await loadReadAloud();
+  await loadStructured();
 }
 
 function secCommands() {
@@ -132,7 +133,7 @@ function secTyping() {
   </div>`;
 }
 
-function extraSettings() { return secCommands() + secTone() + secTranslate() + secCleanup() + secNotes() + secRouting() + secMcp() + secExport() + secTyping(); }
+function extraSettings() { return secCommands() + secTone() + secTranslate() + secCleanup() + secStructured() + secNotes() + secRouting() + secMcp() + secExport() + secTyping(); }
 
 function updateLine(u) {
   if (!u.installed) return 'Updates work only in the installed app, so this copy never checks.';
@@ -180,6 +181,7 @@ function notesPage() {
 function bindExtra() {
   bindSync();
   bindReadAloud();
+  bindStructured();
   const q = (id) => document.getElementById(id);
   const on = (id, fn) => { const e = q(id); if (e) e.onclick = fn; };
   on('up-auto', () => save({ updates: { ...S.settings.updates, auto: !S.settings.updates.auto } }));

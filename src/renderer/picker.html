@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Pick a version</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="picker.css">
+</head><body>
+<div id="stage">
+  <section id="panel" aria-labelledby="title" hidden>
+    <header>
+      <h1 id="title">Email</h1>
+      <p id="status" aria-live="polite"></p>
+      <div class="actions">
+        <button id="plain" type="button" class="quiet">Plain text</button>
+        <button id="cancel" type="button" class="quiet" title="Keeps your words as a note">Cancel</button>
+      </div>
+    </header>
+    <div id="versions"></div>
+  </section>
+</div>
+<script src="picker.js"></script>
+</body></html>

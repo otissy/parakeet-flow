@@ -125,7 +125,7 @@ test('LICENSE is MIT for otiyyy 2026 and NOTICE lists every third-party componen
   assert.equal(pkg.license, 'MIT');
   const notice = fs.readFileSync(path.join(root, 'NOTICE'), 'utf8');
   const comps = [['node_modules/electron', 'MIT'], ['node_modules/sherpa-onnx-node', 'Apache-2.0'], ['llm-runtime/node_modules/node-llama-cpp', 'MIT'],
-    ['mcp/node_modules/@modelcontextprotocol/sdk', 'MIT'], ['mcp/node_modules/zod', 'MIT']];
+    ['mcp/node_modules/@modelcontextprotocol/sdk', 'MIT'], ['mcp/node_modules/zod', 'MIT'], ['node_modules/@anthropic-ai/sdk', 'Apache-2.0']];
   let checked = 0;
   for (const [dir, licence] of comps) {
     const f = path.join(root, dir, 'package.json');
@@ -135,5 +135,5 @@ test('LICENSE is MIT for otiyyy 2026 and NOTICE lists every third-party componen
     assert.ok(notice.includes(j.version), `${dir} ${j.version} is listed in NOTICE`); checked++;
   }
   assert.ok(checked >= 1);
-  for (const k of ['CC-BY-4.0', 'Silero', 'MIT', 'Qwen3-0.6B', 'Apache-2.0', 'not verified locally']) assert.ok(notice.includes(k), k);
+  for (const k of ['CC-BY-4.0', 'Silero', 'MIT', 'Qwen3-0.6B', 'Qwen3-1.7B', 'Apache-2.0', 'not verified locally']) assert.ok(notice.includes(k), k);
 });

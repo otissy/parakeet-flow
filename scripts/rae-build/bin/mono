@@ -1,0 +1,5 @@
+#!/bin/bash
+# native Mono; nuget pack skips its package analysis (warnings only, it re-reads the whole package once per entry)
+args=("$@")
+if [[ "${args[0]:-}" == *nuget.exe && "${args[1]:-}" == pack ]]; then args+=("-NoPackageAnalysis"); fi
+exec /usr/bin/mono "${args[@]}"

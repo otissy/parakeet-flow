@@ -65,6 +65,17 @@ Select text in any app and press **Ctrl+Alt+R**: it is read out loud by a local 
 - **The voice** is not in the installer (about 350 MB): Settings > Read aloud > Download voice fetches `kokoro-multi-lang-v1_0.tar.bz2` from the k2-fsa/sherpa-onnx `tts-models` release (uploader csukuangfj) and checks it against the pinned SHA-256 `60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4` (GitHub's own asset digest) before unpacking it into `%APPDATA%\parakeet-flow\models	ts`, where each file is checked again. After that it works offline. English voices only: Dutch is not in the pack.
 - Long text is cut at sentence ends and spoken piece by piece while the next piece is made; at most 60,000 characters are read per press. Nothing is logged but counts. No Windows (SAPI) voices are ever used.
 
+## Structured writing (0.2.67)
+
+After you speak, the dictation can become an **email**, a **list / to-do**, **notes**, a **chat message** or a **social media post**. A picker opens above the bar with 3 versions in 3 styles (default Friendly, Formal and Assertive); click the one to use and it is pasted into the window you dictated into. "Plain text" puts in your words as spoken; Esc or Cancel keeps them as a note, so nothing is lost.
+
+- **When:** say it at the start or end ("make this an email", "as a list", "as notes", "as a chat message", "as a social post"; Dutch "maak hier een e-mail van", "als lijst"), or dictate into Gmail or Outlook. Settings > Structured writing sets mail apps to every dictation (default), only long dictations (25 words or more, adjustable) or only when you say it. Start with "plain" to skip it once.
+- **Only in the default mode** (nothing typed while the key is held). "Type while I speak" is never changed.
+- **The email subject** is not pasted into the body (Gmail and Outlook have their own field): the card has a Copy subject button.
+- **Local (default):** Qwen3 1.7B Q8_0 on the CPU, downloaded from Settings > Structured writing (1.83 GB, SHA-256 checked). Versions appear one after the other. Nothing leaves the PC.
+- **Claude (optional):** switch the provider to Claude and paste an API key from the Claude Console. The key is stored encrypted with Windows DPAPI, never synced, never shown again and never logged. When Claude is on, the dictation text is sent to the Claude API. Model Opus 5.5 by default (Sonnet 5.5 and Haiku 5.5 in the list); all 3 versions come from one request.
+- The picker never takes focus, so your mail window keeps it: pick with the mouse. Esc is also passed on to the app in front; in Outlook's own window, use Cancel instead.
+
 ## Updates
 
 From 0.2.61 the installed app updates itself from this repo's latest GitHub release, through Squirrel (Electron's autoUpdater). Earlier versions do not: run the newer Setup once, it replaces the app and keeps your data.
@@ -377,9 +388,10 @@ an English voice: it proves the pipeline, not Dutch word accuracy.
 | tokens.txt | 93,939 | d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d |
 | silero_vad.onnx (k2-fsa/sherpa-onnx release asr-models) | 643,854 | 9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6 |
 | Qwen3-0.6B-Q8_0.gguf (huggingface.co/Qwen/Qwen3-0.6B-GGUF, Apache-2.0) | 639,446,688 | 9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031 |
+| Qwen3-1.7B-Q8_0.gguf (huggingface.co/Qwen/Qwen3-1.7B-GGUF, Apache-2.0; Structured writing) | 1,834,426,016 | 061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a |
 | llama-addon.node (@node-llama-cpp/win-x64 3.22.1) | | e0c2ccf0433a9b0a382334b332dc900728a0e293c00e6f21429e44e3d3cbdc5f |
 | electron-v45.2.2-win32-x64.zip | 158,037,212 | a234388419ccbcb18dd2feec856e4ae1832499e200837f23f8e653bd51ff3be5 |
 
-npm: electron 45.2.2, sherpa-onnx-node 1.13.8, sherpa-onnx-win-x64 1.13.8 (23 MB, sha512 in package-lock.json).
+npm: electron 45.2.2, sherpa-onnx-node 1.13.8, sherpa-onnx-win-x64 1.13.8 (23 MB, sha512 in package-lock.json), @anthropic-ai/sdk 1.14.0 (Apache-2.0).
 The Parakeet hashes match the pins in rl-screenswitcher's model-store; the Silero hash was recorded at first
 download (no upstream hash published).

@@ -1,0 +1,5 @@
+#!/bin/bash
+# wine for the native ARM build container: Squirrel's "wine 7z.exe" zip step runs on native 7-Zip; every other Windows
+# tool (WriteZipToSetup, rcedit) runs in the x86 Wine 8 container pf-wine8, which sees the same /w paths and Squirrel temp
+if [[ "${1:-}" == *7z.exe ]]; then shift; exec 7z "$@"; fi
+exec docker exec -i -w "$PWD" -e WINEDEBUG=-all pf-wine8 /usr/bin/wine "$@"

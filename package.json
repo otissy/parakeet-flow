@@ -1,6 +1,6 @@
 {
   "name": "parakeet-flow",
-  "version": "0.2.66",
+  "version": "0.2.67",
   "description": "Local push-to-talk dictation with live partials (Parakeet TDT v3, sherpa-onnx)",
   "main": "src/main/main.js",
   "author": "otissy",
@@ -13,6 +13,7 @@
     "test": "node --test --test-concurrency=1 \".tests/*/*.test.js\""
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
     "sherpa-onnx-node": "1.13.8"
   },
   "devDependencies": {

@@ -63,12 +63,19 @@ class LlmWorker extends EventEmitter {
 
   warm() { this._start().catch(() => {}); this._touch(); }
 
-  /** @returns {Promise<string>} assistant text; rejects LlmTimeout past timeoutMs (start-up included) */
-  async chat({ messages, maxTokens = 256, timeoutMs = 1500 }) {
+  /** @returns {Promise<string>} assistant text; rejects LlmTimeout past timeoutMs (start-up included).
+      signal (optional AbortSignal): aborting it ends the request the same way, with LlmTimeout {aborted:true} */
+  async chat({ messages, maxTokens = 256, timeoutMs = 1500, signal = null }) {
     this.stats.requests++;
     const id = ++this._id;
-    let timer;
-    const deadline = new Promise((_r, rej) => { timer = setTimeout(() => rej(new LlmTimeout()), timeoutMs); });
+    let timer, onAbort = null;
+    const deadline = new Promise((_r, rej) => {
+      timer = setTimeout(() => rej(new LlmTimeout()), timeoutMs);
+      if (signal) {
+        onAbort = () => rej(Object.assign(new LlmTimeout('llm request aborted'), { aborted: true }));
+        if (signal.aborted) onAbort(); else signal.addEventListener('abort', onAbort, { once: true });
+      }
+    });
     try {
       const run = (async () => {
         await this._start();
@@ -81,13 +88,14 @@ class LlmWorker extends EventEmitter {
       return out;
     } catch (e) {
       if (e instanceof LlmTimeout) {
-        this.stats.timeouts++; this.pending.delete(id);
+        if (!e.aborted) this.stats.timeouts++;
+        this.pending.delete(id);
         if (this.worker) this.worker.postMessage({ cmd: 'cancel', id });
         throw e;
       }
       if (e && e.aborted) { this.stats.timeouts++; throw new LlmTimeout(); }
       this.stats.errors++; throw e;
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); if (signal && onAbort) signal.removeEventListener('abort', onAbort); }
   }
 
   stop(why = 'stop') {

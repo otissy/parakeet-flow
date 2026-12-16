@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.67
+
+- New: **Structured writing**. After you speak, the dictation can become an email (subject, greeting, body, sign-off), a list / to-do, notes, a chat message or a social media post. A picker opens above the bar with 3 versions in 3 styles (default Friendly, Formal and Assertive, each renamable and rewritable in Settings, with a Social preset); click one and it is pasted into the window you dictated into. "Plain text" puts in your words as spoken; Esc or Cancel keeps them as a note.
+- When: say it at the start or end ("make this an email", "as a list", "as notes", "as a chat message", "as a social post", or in Dutch "maak hier een e-mail van", "als lijst"), or dictate into Gmail or Outlook: every dictation (default), only long ones (25 words or more) or only when you say it. Start with "plain" to skip it once. Only in the default mode; "Type while I speak" is unchanged.
+- Local by default: Qwen3 1.7B Q8_0 on the CPU, downloaded once from Settings > Structured writing (1.83 GB, SHA-256 checked); nothing leaves the PC. Optional: Claude (Opus 5.5 by default, Sonnet 5.5 or Haiku 5.5) with your own API key, stored encrypted with Windows DPAPI and never synced; then the dictation text is sent to the Claude API.
+- The email subject is not pasted into the body: the card has a Copy subject button. The picker never takes focus, so pick with the mouse.
+- Under the hood: the official Claude SDK (@anthropic-ai/sdk 1.14.0, Apache-2.0) ships in the app; NOTICE lists it and its dependencies.
+
 ## 0.2.66
 
 - New: **Read aloud**. Select text in any app and press Ctrl+Alt+R (changeable) to hear it in a local voice; press it again or Esc to stop. The voice is Kokoro v1.0 running on the speech runtime the app already ships (sherpa-onnx), fully offline. Default voice George (the British male "Bob"), with a voice list and a speed setting. Long text is read sentence by sentence and starts speaking after the first piece. The flow bar shows "Reading..." with a stop button.

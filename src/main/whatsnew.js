@@ -6,6 +6,10 @@ const fs = require('fs');
 const path = require('path');
 
 const NOTES = {
+  '0.2.67': [
+    'Structured writing: say "make this an email" (or a list, notes, a chat message or a social post) and pick one of 3 versions: Friendly, Formal or Assertive. In Gmail and Outlook every dictation becomes an email; Settings > Structured writing changes that.',
+    'It runs on a local model (Qwen3 1.7B, a one-time 1.83 GB download in Settings > Structured writing), or on Claude if you add your own API key there. Esc or Cancel keeps your words as a note.',
+  ],
   '0.2.66': [
     'Read aloud: select text in any app and press Ctrl+Alt+R to hear it in a local voice (Kokoro, offline). Press it again or Esc to stop. It is off until you switch it on in Settings > Read aloud, which also downloads the voice once (about 350 MB).',
     'Updates install by themselves: a new version downloads in the background and the app restarts to it at a quiet moment, never while you dictate, record a meeting or listen to a reading. Settings > Updates has the switch, and Check now still works.',

@@ -17,6 +17,8 @@ Software shipped inside the installer
 | @node-llama-cpp/win-x64 (prebuilt CPU binary; contains llama.cpp, MIT upstream) | 3.22.1 | MIT | checked (package.json); llama.cpp's own licence not verified locally |
 | @modelcontextprotocol/sdk (notes MCP server) | 1.32.1 | MIT | checked (package.json) |
 | zod | 3.25.76 | MIT | checked (package.json, LICENSE) |
+| @anthropic-ai/sdk (Claude API client; used only when Structured writing is switched to Claude) | 1.14.0 | Apache-2.0 | checked (package.json, LICENSE) |
+| Its npm dependencies: @opentelemetry/api 1.10.0 (Apache-2.0), json-schema-to-ts 3.1.1 (MIT), ts-algebra 2.0.0 (MIT), @babel/runtime 7.29.15 (MIT), standardwebhooks 1.3.0 (MIT), @stablelib/base64 1.0.1 (MIT), fast-sha256 1.3.0 (Unlicense) | see left | see left | licence fields from package-lock.json, not verified locally |
 | The npm dependencies of node-llama-cpp and of @modelcontextprotocol/sdk | see each package's package.json under llm-runtime/node_modules and mcp/node_modules | their own | not individually listed here |
 
 Build tooling (not shipped): electron-builder 26.18.0 (MIT, checked), Squirrel.Windows through electron-winstaller 5.4.0.
@@ -38,5 +40,6 @@ Models (not in the installer; downloaded on first use from the hosts named in th
 | Kokoro v1.0 multi-lang pack (kokoro-multi-lang-v1_0.tar.bz2 from the k2-fsa/sherpa-onnx `tts-models` release; Kokoro-82M by hexgrad, read-aloud voice) | Apache-2.0 (the pack ships its LICENSE). espeak-ng phonemizer data inside the pack is GPL-3.0-or-later and is only read as data by the speech runtime | downloaded on first use; archive SHA-256 pinned in `src/readaloud/model-store.js`; licence text checked in the archive |
 | Silero VAD (silero_vad.onnx, from the sherpa-onnx release assets) | MIT (snakers4/silero-vad) | not verified locally |
 | Qwen3-0.6B-Q8_0.gguf (Qwen/Qwen3-0.6B-GGUF, optional AI cleanup) | Apache-2.0 | not verified locally |
+| Qwen3-1.7B-Q8_0.gguf (Qwen/Qwen3-1.7B-GGUF, optional local model for Structured writing) | Apache-2.0 | not verified locally; size and SHA-256 pinned in `src/llm/llm-store.js` |
 
 The CC-BY-4.0 attribution above must stay with any redistribution of the Parakeet model or of output that carries it.

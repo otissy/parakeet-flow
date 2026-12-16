@@ -2,13 +2,18 @@
 /* Controller: hotkey events -> HotkeyFsm -> DictationSession, mic wiring, pill state, usage stats.
    Deps are injected so the whole thing runs in tests with a MemoryTyper, a fake mic and a fake ASR host.
    emits 'pill' {state:'idle'|'listening'|'handsfree'|'processing'|'done'|'cancelled'|'error', text, note?}
-         'level' number 0..1 ; 'result' {text, words, ...} ; 'history' entry */
+         'level' number 0..1 ; 'result' {text, words, ...} ; 'history' entry
+         'picker' {open:false} | {open:true, id, type, label, styles, versions, done, error} (structured writing: the 3 versions) */
 const { EventEmitter } = require('events');
 const { HotkeyFsm } = require('../core/hotkey-fsm');
 const { DictationSession } = require('../core/session');
 const { LABELS } = require('../core/commands');
 const { decideRoute } = require('../core/routing');
 const { NoteSink } = require('../core/note-sink');
+const { isDenied } = require('../core/deny');
+const { resolveInsertMethod } = require('../core/insert-method');
+const { isConsoleTerminal } = require('../typer/newline');
+const { TYPE_LABELS, isMailApp } = require('../core/structured');
 const NOTE_SAVED = 'Saved as note';
 const NOT_READY = { missing: 'Speech model not downloaded. Open Settings > Speech engine', loading: 'Speech model is still loading. Try again in a moment', other: 'Speech model not ready. Open Settings > Speech engine' };
 
@@ -24,10 +29,11 @@ const rmsOf = (a) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] *
 
 class Controller extends EventEmitter {
   /** llm: LlmService-like or null; notes: {save(text)} or null (both optional: with them absent the controller behaves as before) */
-  constructor({ getAsr, typer, store, mic, ownPid = process.pid, now = Date.now, doneFlashMs = 900, llm = null, notes = null, slang = null, engineState = () => '' }) {
+  /** structured: StructuredService-like {generate, warm} or null (then dictation never becomes structured) */
+  constructor({ getAsr, typer, store, mic, ownPid = process.pid, now = Date.now, doneFlashMs = 900, llm = null, notes = null, slang = null, structured = null, engineState = () => '' }) {
     super();
-    Object.assign(this, { getAsr, typer, store, mic, ownPid, now, doneFlashMs, llm, notes, slang, engineState });
-    this.carry = null; this.gain = 1; this.flash = '';
+    Object.assign(this, { getAsr, typer, store, mic, ownPid, now, doneFlashMs, llm, notes, slang, structured, engineState });
+    this.carry = null; this.gain = 1; this.flash = ''; this.job = null; this.jobSeq = 0;
     this.enabled = true; this.capturing = false; this.session = null; this.lastLevelAt = 0; this.level = 0; this.pillState = 'idle';
     this.fsm = new HotkeyFsm({ onAction: (a) => this._action(a) });
   }
@@ -35,7 +41,7 @@ class Controller extends EventEmitter {
   attach() {
     this.typer.on('key', (e) => (this.enabled && !this.capturing ? (e.down ? this.fsm.down(this.now()) : this.fsm.up(this.now())) : null));
     this.typer.on('toggle', () => (this.enabled && !this.capturing && this._toggleOn() ? this.fsm.toggle() : null));
-    this.typer.on('esc', () => this.fsm.esc());
+    this.typer.on('esc', () => { if (this.job && !this.session) this.cancelPicker('esc'); this.fsm.esc(); });
     this.typer.on('key2', (e) => this._noteKey(e));          // the note-mode chord (Ctrl+Shift+Space): hold, talk, release = a note
     this._claim();
   }
@@ -88,6 +94,7 @@ class Controller extends EventEmitter {
       deferred: !(s.typing && s.typing.live),
       joinPrev: this.lastInsert && this.now() - this.lastInsert.at <= s.commands.carryMs ? this.lastInsert : null,
       insert: { terminal: s.typing && s.typing.terminalMethod, other: s.typing && s.typing.otherMethod, apps: (s.typing && s.typing.insertApps) || [] },
+      structured: this.structured ? s.structured : null,
     };
   }
   setEnabled(on) { this.enabled = !!on; if (!on && this.session) this._action({ type: 'cancel' }); this._claim(); this._pill('idle'); }
@@ -107,6 +114,7 @@ class Controller extends EventEmitter {
   _start(mode, opts = {}) {
     const asr = this.getAsr();
     if (!asr) { this._pill('error', { note: NOT_READY[this.engineState()] || NOT_READY.other }); this.fsm.reset(); return; }
+    if (this.job) this.cancelPicker('new dictation');      // a new dictation closes an open picker; its words are kept as a note
     const s = this.store.get();
     // where does this dictation go: typed, or kept as a note (note-mode chord, or the desktop / no window / own window fallback)
     const route = decideRoute({ fg: this.typer.foreground(), gesture: opts.gesture, autoRoute: !!(this.notes && s.notes.autoRoute), ownPid: this.ownPid });
@@ -142,6 +150,8 @@ class Controller extends EventEmitter {
     sess.on('command', (c) => { if (c.ok) { if (this.flash !== LABELS.note) this.flash = LABELS[c.action] || ''; } else this.emit('note', { note: `Command skipped: ${c.reason}` }); });
     sess.on('result', (r) => this._result(sess, r));
     const typingOk = sess.start();
+    // a mail app will usually make an email: load the writing model while the user talks (a spoken phrase is only known at the end)
+    if (!asNote && this.structured && s.structured.enabled && s.structured.mailMode !== 'said' && isMailApp(this.typer.foreground())) this.structured.warm();
     this.mic.start((raw) => {
       if (sess !== this.session || sess.ended) return;
       const chunk = amplify(raw, this.gain);
@@ -195,6 +205,7 @@ class Controller extends EventEmitter {
     if (r.carry && r.carry.entries) this.carry = { ...r.carry, at: this.now() };
     const flash = this.flash; this.flash = '';
     if (r.cancelled) return this._pill('idle');
+    if (r.structured) return this._openPicker(r);
     if (r.unsent && this.notes) {        // Wispr style: the window changed before release, so nothing was inserted; keep the words as a note instead of losing them
       const n = this.notes.save(r.unsent, { source: 'dictation' });
       if (n) this.emit('notes', { id: n.id });
@@ -216,5 +227,92 @@ class Controller extends EventEmitter {
     setTimeout(() => { if (this.pillState === 'done') this._pill('idle'); }, this.doneFlashMs);
   }
 }
+
+/* ---------------- structured writing: the picker ---------------- */
+Controller.prototype._pickerView = function () {
+  const j = this.job;
+  if (!j) return { open: false };
+  return { open: true, id: j.id, type: j.type, label: TYPE_LABELS[j.type] || j.type, styles: j.styles.slice(), provider: j.provider,
+    versions: j.versions.map((v) => (v ? { ...v } : null)), done: j.done, error: j.error };
+};
+Controller.prototype._emitPicker = function () { this.emit('picker', this._pickerView()); };
+
+/** a held dictation (session result with .structured): open the picker and write the 3 versions */
+Controller.prototype._openPicker = function (r) {
+  const st = r.structured, s = this.store.get();
+  this.store.addUsage({ words: r.words, speechSec: r.speechSec });
+  const ac = new AbortController();
+  const job = { id: ++this.jobSeq, type: st.type, text: st.text, hwnd: st.hwnd, fg: st.fg, provider: s.structured.provider,
+    styles: s.structured.styles.map((x) => x.name), versions: [null, null, null], done: false, error: '', ac };
+  this.job = job;
+  this._emitPicker();
+  this._pill('processing', { text: '', note: `Writing 3 versions: ${TYPE_LABELS[st.type] || st.type}` });
+  const finish = (res) => {
+    if (this.job !== job) return;
+    job.done = true; job.error = res && !res.ok ? res.error || 'No version could be written' : '';
+    this._emitPicker();
+    if (this.pillState === 'processing' && !this.session) this._pill('idle');
+  };
+  if (!this.structured) return finish({ ok: false, error: 'Structured writing is not available' });
+  Promise.resolve()
+    .then(() => this.structured.generate({ text: st.text, type: st.type, signal: ac.signal,
+      onVersion: (i, v) => { if (this.job === job && i >= 0 && i < 3) { job.versions[i] = v; this._emitPicker(); } } }))
+    .then(finish, () => finish({ ok: false, error: 'No version could be written' }));
+};
+
+Controller.prototype._closeJob = function (job) {
+  if (this.job !== job) return false;
+  this.job = null;
+  try { job.ac.abort(); } catch (_) { /* already done */ }
+  this.emit('picker', { open: false });
+  return true;
+};
+
+/** keep the dictation as a note (Esc, Cancel, a new dictation, or the window changed) */
+Controller.prototype._jobToNote = function (job, label) {
+  const n = this.notes && job.text ? this.notes.save(job.text, { source: 'dictation' }) : null;
+  if (n) this.emit('notes', { id: n.id });
+  this._pill('done', { text: n ? label : 'Closed' });
+  setTimeout(() => { if (this.pillState === 'done') this._pill('idle'); }, 1600);
+};
+
+/** put `text` into the window the dictation came from, if it still has focus; else keep the words as a note */
+Controller.prototype._insertJob = function (job, text) {
+  const s = this.store.get();
+  this._closeJob(job);
+  const fg = this.typer.foreground();
+  if (!fg || fg.hwnd !== job.hwnd || isDenied(fg, { deny: s.deny, ownPid: this.ownPid }).denied) { this._jobToNote(job, 'Window changed: saved as note'); return false; }
+  // the text has line breaks: paste it (Enter would send a chat message), unless this is a console, where Ctrl+V does not reach the program
+  const t = s.typing || {};
+  const m = resolveInsertMethod(fg, { terminal: t.terminalMethod, other: t.otherMethod, apps: t.insertApps || [] });
+  const method = m === 'burst' && !isConsoleTerminal(fg) ? 'paste' : m;
+  const ok = this.typer.insert ? this.typer.insert(text, { hwnd: job.hwnd, method }) : this.typer.type(text, { hwnd: job.hwnd });
+  if (ok === false) { this._jobToNote(job, 'Not inserted: saved as note'); return false; }
+  this.lastInsert = { hwnd: job.hwnd, endsBreak: /\s$/.test(text), at: this.now() };
+  const h = this.store.addHistory(text);
+  this.emit('result', { words: text.split(/\s+/).filter(Boolean).length, chars: text.length, finals: 0, insertions: 1, duplicateFinals: 0, structured: job.type });
+  if (h) this.emit('history', h);
+  this._pill('done', { text });
+  setTimeout(() => { if (this.pillState === 'done') this._pill('idle'); }, this.doneFlashMs);
+  return true;
+};
+
+/** the user clicked version i (0..2) */
+Controller.prototype.pickVersion = function (i) {
+  const j = this.job, v = j && j.versions[i];
+  if (!v || !v.text) return false;
+  return this._insertJob(j, v.text);
+};
+/** the user clicked "Plain text": the dictation as it would have gone in without structured writing */
+Controller.prototype.pickPlain = function () { const j = this.job; return j ? this._insertJob(j, j.text) : false; };
+/** Esc / Cancel / a new dictation: nothing is inserted, the words are kept as a note */
+Controller.prototype.cancelPicker = function () {
+  const j = this.job;
+  if (!j || !this._closeJob(j)) return false;
+  this._jobToNote(j, 'Saved as note');
+  return true;
+};
+/** the subject of version i (email), for the Copy subject button */
+Controller.prototype.subjectOf = function (i) { const v = this.job && this.job.versions[i]; return (v && v.subject) || ''; };
 
 module.exports = { Controller, amplify, NORMAL_VAD };

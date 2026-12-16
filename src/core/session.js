@@ -13,6 +13,7 @@ const { LiveTyper } = require('./live-typer');
 const { clean, casual } = require('./postprocess');
 const { applyTone, formal, resolveProfile } = require('./tone');
 const { resolveInsertMethod } = require('./insert-method');
+const structured = require('./structured');
 
 class DictationSession extends EventEmitter {
   /** llm: LlmService-like {cleanup(text), translate(text,{target}), warm()} or null */
@@ -130,8 +131,24 @@ class DictationSession extends EventEmitter {
     if (this.ended) return;
     this.ended = true;
     for (const [k, f] of Object.entries(this._on)) this.asr.off(k, f);
-    const r = this.live.end();
+    const hold = this._structured();
+    const r = this.live.end({ hold: !!hold });
+    if (hold) r.structured = { type: hold.type, text: hold.text, why: hold.why, hwnd: this.live.hwnd, fg: this.live.fg };
     this.emit('result', { ...r, cancelled: this.cancelled, speechSec: this.speechSec, words: r.text ? r.text.split(/\s+/).filter(Boolean).length : 0 });
+  }
+
+  /** structured writing (settings.structured): only in the default mode (nothing typed yet), only while the window that was
+      dictated into still has focus. A spoken "plain" in a mail app is dropped and the text goes in as usual. -> the decision or null */
+  _structured() {
+    const cfg = this.settings.structured, live = this.live;
+    if (!cfg || !cfg.enabled || !live.deferred || this.cancelled || live.halted || live.hwnd == null) return null;
+    const text = live.pendingText();
+    if (!text) return null;
+    const fg = this.typer.foreground();
+    if (!fg || fg.hwnd !== live.hwnd) return null;          // the window changed: the normal path keeps the words as a note
+    const d = structured.decide({ text, fg: live.fg, cfg });
+    if (d && d.plain) { live.editFirstPending((t) => { const p = structured.stripPlain(t); return p === null ? t : p; }); return null; }
+    return d && d.type ? d : null;
   }
 }
 

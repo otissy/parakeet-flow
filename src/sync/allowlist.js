@@ -32,6 +32,10 @@ const LOCAL_ONLY = Object.freeze({
   'notes.notion.enabled': 'account', 'notes.notion.targetType': 'account', 'notes.notion.targetId': 'account', 'notes.notion.titleProperty': 'account',
   'notes.export.enabled': 'file path', 'notes.export.folder': 'file path',
   'sync.enabled': 'sync itself is switched per PC', 'updates.auto': 'network choice per PC', 'updates.installAuto': 'restart choice per PC', 'updates.seen': 'which release notes this PC showed',
+  'structured.enabled': 'new in 0.2.67, stays on this PC until sync for it is decided', 'structured.mailMode': 'new in 0.2.67, stays on this PC until sync for it is decided',
+  'structured.longWords': 'new in 0.2.67, stays on this PC until sync for it is decided', 'structured.styles': 'new in 0.2.67, stays on this PC until sync for it is decided',
+  'structured.provider': 'Claude needs the key, local needs the model, both per PC', 'structured.claudeModel': 'goes with the key on this PC',
+  'structured.threads': 'device', 'structured.timeoutSec': 'device tuning',
   'readAloud.enabled': 'it presses Ctrl+C in apps on this PC and needs the voice downloaded on this PC', 'readAloud.hotkey': 'a key chord is per PC', 'readAloud.voice': 'follows the voice installed on this PC', 'readAloud.speed': 'per PC',
 });
 
